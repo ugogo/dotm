@@ -1,0 +1,152 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Question: what should dotm's app icon look like?
+  Round 5: fresh directions, switchable via ?variant=Now, A..E (arrows or ← →), shown in the places the icon lives:
+  Spotlight, Dock, Applications folder, and the small sizes macOS renders.
+  Open with: open prototypes/app-icon.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dotm app icon — prototype</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #161618; color: #f5f5f7; padding: 40px 40px 140px; }
+  h1 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8e8e93; margin: 0 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 28px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #1f1f22; border: 1px solid #2c2c30; border-radius: 22px; padding: 22px; }
+  img.icon { display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+  .hero img { max-width: 100%; height: auto; }
+  .all { flex-wrap: wrap; }
+  .hero { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .hero h2 { margin: 8px 0 0; font-size: 28px; font-weight: 700; }
+  .hero p { margin: 0; color: #a1a1a6; text-align: center; max-width: 420px; line-height: 1.45; }
+  .right { display: grid; gap: 28px; }
+  /* Spotlight row, matches the screenshot */
+  .spot { background: #232325; border-radius: 22px; padding: 10px; max-width: 520px; }
+  .spot .label { color: #8e8e93; font-size: 13px; padding: 4px 12px 8px; }
+  .spot .row { display: flex; align-items: center; gap: 14px; background: #3a3a3c; border-radius: 14px; padding: 8px 12px; font-size: 22px; font-weight: 500; }
+  .spot .row.dim { background: none; }
+  /* Dock */
+  .desk { border-radius: 18px; padding: 120px 20px 14px; display: flex; justify-content: center;
+          background: linear-gradient(160deg, #3d5a80, #98c1d9 45%, #ee6c4d); }
+  .dock { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px; border-radius: 26px;
+          background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(20px); }
+  .dock .slot { position: relative; }
+  .dock .slot.me::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(0,0,0,.7); }
+  /* Finder */
+  .finder { background: #f5f5f7; color: #1d1d1f; border-radius: 18px; padding: 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px 8px; }
+  .finder figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+  .finder figure.sel figcaption { background: #0a84ff; color: white; border-radius: 4px; padding: 0 6px; }
+  /* Sizes */
+  .sizes { display: flex; gap: 0; border-radius: 18px; overflow: hidden; }
+  .sizes > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 22px; padding: 24px; }
+  .sizes .light { background: #f5f5f7; } .sizes .dark { background: #000; }
+  /* All five */
+  .all { display: flex; gap: 18px; justify-content: center; }
+  .all button { background: none; border: 2px solid transparent; border-radius: 22px; padding: 8px; cursor: pointer; color: #a1a1a6; font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .all button[aria-current="true"] { border-color: #0a84ff; color: #f5f5f7; }
+  /* Prototype switcher: deliberately not part of the design */
+  .switcher { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+              background: #fff; color: #000; border-radius: 999px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-weight: 600; z-index: 9; }
+  .switcher button { border: 0; background: #000; color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+  .switcher span { min-width: 220px; text-align: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="card hero">
+    <h1>Hero · 512 pt</h1>
+    <img class="icon" data-size="512">
+    <h2>dotm</h2>
+    <p id="pitch"></p>
+  </div>
+  <div class="right">
+    <div class="card"><h1>Spotlight</h1>
+      <div class="spot"><div class="label">Results</div>
+        <div class="row"><img class="icon" data-size="44"><span>dotm</span></div>
+        <div class="row dim"><img data-other="1" data-size="44"><span style="color:#8e8e93">Downloads</span></div>
+      </div>
+    </div>
+    <div class="card"><h1>Dock · 64 pt</h1>
+      <div class="desk"><div class="dock" id="dock"></div></div>
+    </div>
+    <div class="card"><h1>Applications</h1><div class="finder" id="finder"></div></div>
+    <div class="card"><h1>Small sizes · 16 / 32 / 64 / 128</h1>
+      <div class="sizes">
+        <div class="light"><img class="icon" data-size="16"><img class="icon" data-size="32"><img class="icon" data-size="64"><img class="icon" data-size="128"></div>
+        <div class="dark"><img class="icon" data-size="16"><img class="icon" data-size="32"><img class="icon" data-size="64"><img class="icon" data-size="128"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="grid-column: 1 / -1"><h1>All directions</h1><div class="all" id="all"></div></div>
+</div>
+
+<div class="switcher">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="label"></span>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+// Each icon is a 1024 canvas with the macOS 824 pt squircle grid, rendered as an isolated <img> (no SVG id clashes).
+const SQ = `<rect x="100" y="100" width="824" height="824" rx="185"/>`;
+const wrap = (defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs><clipPath id="sq">${SQ}</clipPath>${defs}</defs>
+  <g clip-path="url(#sq)">${body}</g>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/></svg>`;
+
+// Round 5: fresh directions after installing the canvas-design, app-icon and svg-logo-designer skills.
+// Each one is a real Icon Composer file rendered by macOS (Liquid Glass included) into round5/<key>.png.
+// Earlier rounds: app-icon-round1.html .. app-icon-round4.html.
+const V = (src, name, pitch) => ({ src, name, pitch, svg: null });
+const VARIANTS = {
+  Now: V("app-icon-final.png", "Current (Fade)", "What the build has now: Fade, rendered by macOS from build/dotm.app."),
+  A: V("round5/A.png", "Fade", "Five dots in a row on black; the last three fade away. The whole app in one line: some icons stay, some disappear."),
+  B: V("round5/B.png", "Peek", "Three white dots peeking over a glass wall. Hidden but still within reach; the wall is real Liquid Glass."),
+  C: V("round5/C.png", "Drop-down", "A black menu bar with a glass pill hanging below it holding three dots: the panel dotm opens."),
+  D: V("round5/D.png", "Dot m", "A heavy lowercase m standing on three dots: m plus the ellipsis spells the name. A wordmark, not a feature."),
+  E: V("round5/E.png", "Switch", "A toggle: three dim dots in the track, the white glass knob slid to the side. Show and hide as one control."),
+};
+
+// Neutral stand-ins for other apps, so the icon is judged among neighbours.
+const OTHERS = [["#8E8E93","#C7C7CC"],["#5AC8FA","#0A84FF"],["#34C759","#248A3D"],["#FF9500","#FF5E3A"],["#AF52DE","#5E5CE6"]].map(([a,b]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>${SQ.replace("/>", ' fill="url(#g)"/>')}<circle cx="512" cy="512" r="150" fill="#fff" opacity=".85"/></svg>`);
+
+const url = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const keys = Object.keys(VARIANTS);
+const img = (src, size, cls = "icon") => `<img class="${cls}" src="${src}" width="${size}" height="${size}">`;
+
+function render() {
+  const key = new URLSearchParams(location.search).get("variant")?.toUpperCase();
+  const k = keys.includes(key) ? key : "Now";
+  const v = VARIANTS[k], me = v.src ?? url(v.svg()), others = OTHERS.map(url);
+  document.querySelectorAll("img.icon[data-size]").forEach(el => { el.src = me; el.width = el.height = +el.dataset.size; });
+  document.querySelectorAll("img[data-other]").forEach(el => { el.src = others[0]; el.width = el.height = +el.dataset.size; });
+  document.getElementById("pitch").textContent = v.pitch;
+  document.getElementById("label").textContent = `${k} · ${v.name}`;
+  document.getElementById("dock").innerHTML = [0,1,2,"me",3,4].map(i =>
+    `<div class="slot${i === "me" ? " me" : ""}">${img(i === "me" ? me : others[i], 64)}</div>`).join("");
+  const apps = ["Finder", "Mail", "Numbers", "dotm", "Pages", "Shortcuts"];
+  document.getElementById("finder").innerHTML = apps.map((n, i) => n === "dotm"
+    ? `<figure class="sel">${img(me, 64)}<figcaption>dotm</figcaption></figure>`
+    : `<figure>${img(others[i % 5], 64)}<figcaption>${n}</figcaption></figure>`).join("");
+  document.getElementById("all").innerHTML = keys.map(x =>
+    `<button data-k="${x}" aria-current="${x === k}">${img(VARIANTS[x].src ?? url(VARIANTS[x].svg()), 96)}${x} · ${VARIANTS[x].name}</button>`).join("");
+  document.querySelectorAll("#all button").forEach(b => b.onclick = () => go(b.dataset.k));
+  return k;
+}
+function go(k) { history.replaceState(null, "", "?variant=" + k); render(); }
+function step(d) { const i = keys.indexOf(render()); go(keys[(i + d + keys.length) % keys.length]); }
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+render();
+</script>
+</body>
+</html>

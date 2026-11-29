@@ -1,0 +1,176 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Question: what should dotm's app icon look like?
+  Round 4: color riffs on Glass notch, switchable via ?variant=G, G1..G5 (arrows or ← →), shown in the places the icon lives:
+  Spotlight, Dock, Applications folder, and the small sizes macOS renders.
+  Open with: open prototypes/app-icon.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dotm app icon — prototype</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #161618; color: #f5f5f7; padding: 40px 40px 140px; }
+  h1 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8e8e93; margin: 0 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 28px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #1f1f22; border: 1px solid #2c2c30; border-radius: 22px; padding: 22px; }
+  img.icon { display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+  .hero img { max-width: 100%; height: auto; }
+  .all { flex-wrap: wrap; }
+  .hero { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .hero h2 { margin: 8px 0 0; font-size: 28px; font-weight: 700; }
+  .hero p { margin: 0; color: #a1a1a6; text-align: center; max-width: 420px; line-height: 1.45; }
+  .right { display: grid; gap: 28px; }
+  /* Spotlight row, matches the screenshot */
+  .spot { background: #232325; border-radius: 22px; padding: 10px; max-width: 520px; }
+  .spot .label { color: #8e8e93; font-size: 13px; padding: 4px 12px 8px; }
+  .spot .row { display: flex; align-items: center; gap: 14px; background: #3a3a3c; border-radius: 14px; padding: 8px 12px; font-size: 22px; font-weight: 500; }
+  .spot .row.dim { background: none; }
+  /* Dock */
+  .desk { border-radius: 18px; padding: 120px 20px 14px; display: flex; justify-content: center;
+          background: linear-gradient(160deg, #3d5a80, #98c1d9 45%, #ee6c4d); }
+  .dock { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px; border-radius: 26px;
+          background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(20px); }
+  .dock .slot { position: relative; }
+  .dock .slot.me::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(0,0,0,.7); }
+  /* Finder */
+  .finder { background: #f5f5f7; color: #1d1d1f; border-radius: 18px; padding: 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px 8px; }
+  .finder figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+  .finder figure.sel figcaption { background: #0a84ff; color: white; border-radius: 4px; padding: 0 6px; }
+  /* Sizes */
+  .sizes { display: flex; gap: 0; border-radius: 18px; overflow: hidden; }
+  .sizes > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 22px; padding: 24px; }
+  .sizes .light { background: #f5f5f7; } .sizes .dark { background: #000; }
+  /* All five */
+  .all { display: flex; gap: 18px; justify-content: center; }
+  .all button { background: none; border: 2px solid transparent; border-radius: 22px; padding: 8px; cursor: pointer; color: #a1a1a6; font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .all button[aria-current="true"] { border-color: #0a84ff; color: #f5f5f7; }
+  /* Prototype switcher: deliberately not part of the design */
+  .switcher { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+              background: #fff; color: #000; border-radius: 999px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-weight: 600; z-index: 9; }
+  .switcher button { border: 0; background: #000; color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+  .switcher span { min-width: 220px; text-align: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="card hero">
+    <h1>Hero · 512 pt</h1>
+    <img class="icon" data-size="512">
+    <h2>dotm</h2>
+    <p id="pitch"></p>
+  </div>
+  <div class="right">
+    <div class="card"><h1>Spotlight</h1>
+      <div class="spot"><div class="label">Results</div>
+        <div class="row"><img class="icon" data-size="44"><span>dotm</span></div>
+        <div class="row dim"><img data-other="1" data-size="44"><span style="color:#8e8e93">Downloads</span></div>
+      </div>
+    </div>
+    <div class="card"><h1>Dock · 64 pt</h1>
+      <div class="desk"><div class="dock" id="dock"></div></div>
+    </div>
+    <div class="card"><h1>Applications</h1><div class="finder" id="finder"></div></div>
+    <div class="card"><h1>Small sizes · 16 / 32 / 64 / 128</h1>
+      <div class="sizes">
+        <div class="light"><img class="icon" data-size="16"><img class="icon" data-size="32"><img class="icon" data-size="64"><img class="icon" data-size="128"></div>
+        <div class="dark"><img class="icon" data-size="16"><img class="icon" data-size="32"><img class="icon" data-size="64"><img class="icon" data-size="128"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="grid-column: 1 / -1"><h1>All riffs</h1><div class="all" id="all"></div></div>
+</div>
+
+<div class="switcher">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="label"></span>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+// Each icon is a 1024 canvas with the macOS 824 pt squircle grid, rendered as an isolated <img> (no SVG id clashes).
+const SQ = `<rect x="100" y="100" width="824" height="824" rx="185"/>`;
+const wrap = (defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs><clipPath id="sq">${SQ}</clipPath>${defs}</defs>
+  <g clip-path="url(#sq)">${body}</g>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/></svg>`;
+
+// Round 4: color riffs on round 3's N5 (Glass notch), leaning on the app's black-and-white UI.
+// Earlier rounds: app-icon-round1.html .. app-icon-round3.html.
+// Approximates the Liquid Glass look that Icon Composer adds to the real icon (Resources/AppIcon.icon).
+const glass = c => wrap(`
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient>
+  <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.bar[0]}"/><stop offset="1" stop-color="${c.bar[1]}"/></linearGradient>
+  <radialGradient id="dot" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="${c.dot[0]}"/><stop offset=".55" stop-color="${c.dot[1]}"/><stop offset="1" stop-color="${c.dot[2]}"/></radialGradient>
+  <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="${c.shadow}" flood-opacity=".4"/></filter>`, `
+  <rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="370" fill="url(#bar)"/>
+  <rect y="364" width="1024" height="6" fill="#fff" opacity=".08"/>
+  <circle cx="512" cy="370" r="130" fill="url(#bg)"/>
+  <circle cx="512" cy="680" r="130" fill="url(#dot)" filter="url(#sh)"/>
+  <ellipse cx="470" cy="618" rx="58" ry="32" fill="#fff" opacity="${c.spec ?? .35}"/>`);
+
+const VARIANTS = {
+  F: { name: "Final (macOS render)", src: "app-icon-final.png",
+    pitch: "The real icon: Graphite colors, dot centered in the icon with the bar wrapped around it, rendered by macOS from build/dotm.app with its own Liquid Glass.",
+    svg: null },
+  G: { name: "Cream & orange (current)", pitch: "Round 3's pick, as the build has it now. The only warm colors anywhere in dotm.",
+    svg: () => glass({ bg: ["#F8F4ED", "#E6DED1"], bar: ["#2E2E31", "#0D0D0F"], dot: ["#FF9466", "#FF4A1C", "#C92A06"], shadow: "#6a1d00" }) },
+
+  G1: { name: "Mono light", pitch: "Pure black and white, like the app's panels: white field, black bar, a black glass ball. Quietest option.",
+    svg: () => glass({ bg: ["#FFFFFF", "#E9E9EC"], bar: ["#2C2C2E", "#000000"], dot: ["#5A5A5E", "#1C1C1E", "#000000"], shadow: "#000", spec: .28 }) },
+
+  G2: { name: "Mono dark", pitch: "The inverse: black field, white bar, a white glass pearl. Strong in a dark Dock, still strictly black and white.",
+    svg: () => glass({ bg: ["#2A2A2D", "#0A0A0B"], bar: ["#FFFFFF", "#DADADF"], dot: ["#FFFFFF", "#EDEDF0", "#A9A9B0"], shadow: "#000", spec: .6 }) },
+
+  G3: { name: "Graphite", pitch: "Soft grays instead of pure black and white: lighter, closer to a system utility like Activity Monitor.",
+    svg: () => glass({ bg: ["#F2F2F5", "#D8D8DE"], bar: ["#636366", "#3A3A3C"], dot: ["#FFFFFF", "#F2F2F7", "#B8B8C0"], shadow: "#3a3a3c", spec: .5 }) },
+
+  G4: { name: "Black glass", pitch: "Near-black on black: the bar is barely lighter than the field and the white dot is the only bright thing.",
+    svg: () => glass({ bg: ["#1C1C1E", "#050506"], bar: ["#3A3A3C", "#1C1C1E"], dot: ["#FFFFFF", "#F2F2F7", "#AEAEB2"], shadow: "#000", spec: .6 }) },
+
+  G5: { name: "Mono + blue", pitch: "Black and white with one accent: the dot takes the system blue, the color macOS already uses for selection.",
+    svg: () => glass({ bg: ["#FFFFFF", "#E9E9EC"], bar: ["#2C2C2E", "#000000"], dot: ["#6CB6FF", "#0A84FF", "#0058C4"], shadow: "#002a66" }) },
+};
+
+// Neutral stand-ins for other apps, so the icon is judged among neighbours.
+const OTHERS = [["#8E8E93","#C7C7CC"],["#5AC8FA","#0A84FF"],["#34C759","#248A3D"],["#FF9500","#FF5E3A"],["#AF52DE","#5E5CE6"]].map(([a,b]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>${SQ.replace("/>", ' fill="url(#g)"/>')}<circle cx="512" cy="512" r="150" fill="#fff" opacity=".85"/></svg>`);
+
+const url = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const keys = Object.keys(VARIANTS);
+const img = (src, size, cls = "icon") => `<img class="${cls}" src="${src}" width="${size}" height="${size}">`;
+
+function render() {
+  const key = new URLSearchParams(location.search).get("variant")?.toUpperCase();
+  const k = keys.includes(key) ? key : "F";
+  const v = VARIANTS[k], me = v.src ?? url(v.svg()), others = OTHERS.map(url);
+  document.querySelectorAll("img.icon[data-size]").forEach(el => { el.src = me; el.width = el.height = +el.dataset.size; });
+  document.querySelectorAll("img[data-other]").forEach(el => { el.src = others[0]; el.width = el.height = +el.dataset.size; });
+  document.getElementById("pitch").textContent = v.pitch;
+  document.getElementById("label").textContent = `${k} · ${v.name}`;
+  document.getElementById("dock").innerHTML = [0,1,2,"me",3,4].map(i =>
+    `<div class="slot${i === "me" ? " me" : ""}">${img(i === "me" ? me : others[i], 64)}</div>`).join("");
+  const apps = ["Finder", "Mail", "Numbers", "dotm", "Pages", "Shortcuts"];
+  document.getElementById("finder").innerHTML = apps.map((n, i) => n === "dotm"
+    ? `<figure class="sel">${img(me, 64)}<figcaption>dotm</figcaption></figure>`
+    : `<figure>${img(others[i % 5], 64)}<figcaption>${n}</figcaption></figure>`).join("");
+  document.getElementById("all").innerHTML = keys.map(x =>
+    `<button data-k="${x}" aria-current="${x === k}">${img(VARIANTS[x].src ?? url(VARIANTS[x].svg()), 96)}${x} · ${VARIANTS[x].name}</button>`).join("");
+  document.querySelectorAll("#all button").forEach(b => b.onclick = () => go(b.dataset.k));
+  return k;
+}
+function go(k) { history.replaceState(null, "", "?variant=" + k); render(); }
+function step(d) { const i = keys.indexOf(render()); go(keys[(i + d + keys.length) % keys.length]); }
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Question: what should dotm's app icon look like?
+  Five directions, switchable via ?variant=A..E (arrows or ← →), shown in the places the icon lives:
+  Spotlight, Dock, Applications folder, and the small sizes macOS renders.
+  Open with: open prototypes/app-icon.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dotm app icon — prototype</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #161618; color: #f5f5f7; padding: 40px 40px 140px; }
+  h1 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8e8e93; margin: 0 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 28px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #1f1f22; border: 1px solid #2c2c30; border-radius: 22px; padding: 22px; }
+  img.icon { display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+  .hero img { max-width: 100%; height: auto; }
+  .all { flex-wrap: wrap; }
+  .hero { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .hero h2 { margin: 8px 0 0; font-size: 28px; font-weight: 700; }
+  .hero p { margin: 0; color: #a1a1a6; text-align: center; max-width: 420px; line-height: 1.45; }
+  .right { display: grid; gap: 28px; }
+  /* Spotlight row, matches the screenshot */
+  .spot { background: #232325; border-radius: 22px; padding: 10px; max-width: 520px; }
+  .spot .label { color: #8e8e93; font-size: 13px; padding: 4px 12px 8px; }
+  .spot .row { display: flex; align-items: center; gap: 14px; background: #3a3a3c; border-radius: 14px; padding: 8px 12px; font-size: 22px; font-weight: 500; }
+  .spot .row.dim { background: none; }
+  /* Dock */
+  .desk { border-radius: 18px; padding: 120px 20px 14px; display: flex; justify-content: center;
+          background: linear-gradient(160deg, #3d5a80, #98c1d9 45%, #ee6c4d); }
+  .dock { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px; border-radius: 26px;
+          background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(20px); }
+  .dock .slot { position: relative; }
+  .dock .slot.me::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(0,0,0,.7); }
+  /* Finder */
+  .finder { background: #f5f5f7; color: #1d1d1f; border-radius: 18px; padding: 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px 8px; }
+  .finder figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+  .finder figure.sel figcaption { background: #0a84ff; color: white; border-radius: 4px; padding: 0 6px; }
+  /* Sizes */
+  .sizes { display: flex; gap: 0; border-radius: 18px; overflow: hidden; }
+  .sizes > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 22px; padding: 24px; }
+  .sizes .light { background: #f5f5f7; } .sizes .dark { background: #000; }
+  /* All five */
+  .all { display: flex; gap: 18px; justify-content: center; }
+  .all button { background: none; border: 2px solid transparent; border-radius: 22px; padding: 8px; cursor: pointer; color: #a1a1a6; font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .all button[aria-current="true"] { border-color: #0a84ff; color: #f5f5f7; }
+  /* Prototype switcher: deliberately not part of the design */
+  .switcher { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+              background: #fff; color: #000; border-radius: 999px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-weight: 600; z-index: 9; }
+  .switcher button { border: 0; background: #000; color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+  .switcher span { min-width: 220px; text-align: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="card hero">
+    <h1>Hero · 512 pt</h1>
+    <img class="icon" data-size="512">
+    <h2>dotm</h2>
+    <p id="pitch"></p>
+  </div>
+  <div class="right">
+    <div class="card"><h1>Spotlight</h1>
+      <div class="spot"><div class="label">Results</div>
+        <div class="row"><img class="icon" data-size="44"><span>dotm</span></div>
+        <div class="row dim"><img data-other="1" data-size="44"><span style="color:#8e8e93">Downloads</span></div>
+      </div>
+    </div>
+    <div class="card"><h1>Dock · 64 pt</h1>
+      <div class="desk"><div class="dock" id="dock"></div></div>
+    </div>
+    <div class="card"><h1>Applications</h1><div class="finder" id="finder"></div></div>
+    <div class="card"><h1>Small sizes · 16 / 32 / 64 / 128</h1>
+      <div class="sizes">
+        <div class="light"><img class="icon" data-size="16"><img class="icon" data-size="32"><img class="icon" data-size="64"><img class="icon" data-size="128"></div>
+        <div class="dark"><img class="icon" data-size="16"><img class="icon" data-size="32"><img class="icon" data-size="64"><img class="icon" data-size="128"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="grid-column: 1 / -1"><h1>All five</h1><div class="all" id="all"></div></div>
+</div>
+
+<div class="switcher">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="label"></span>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+// Each icon is a 1024 canvas with the macOS 824 pt squircle grid, rendered as an isolated <img> (no SVG id clashes).
+const SQ = `<rect x="100" y="100" width="824" height="824" rx="185"/>`;
+const wrap = (defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs><clipPath id="sq">${SQ}</clipPath>${defs}</defs>
+  <g clip-path="url(#sq)">${body}</g>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/></svg>`;
+
+const VARIANTS = {
+  A: { name: "Glass ellipsis", pitch: "Liquid Glass capsule holding three dots; the last one fades out, the way dotm hides an icon. Most at home next to macOS 27's own icons.",
+    svg: () => wrap(`
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F7BFF"/><stop offset=".55" stop-color="#7B45FF"/><stop offset="1" stop-color="#B03DFF"/></linearGradient>
+      <radialGradient id="glow" cx=".25" cy=".2" r=".6"><stop offset="0" stop-color="#FF8AD8" stop-opacity=".7"/><stop offset="1" stop-color="#FF8AD8" stop-opacity="0"/></radialGradient>
+      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="26"/></filter>`, `
+      <rect width="1024" height="1024" fill="url(#bg)"/>
+      <rect width="1024" height="1024" fill="url(#glow)"/>
+      <rect x="210" y="428" width="604" height="224" rx="112" fill="#1a0a5a" opacity=".35" filter="url(#blur)"/>
+      <rect x="210" y="400" width="604" height="224" rx="112" fill="url(#glass)" stroke="#fff" stroke-opacity=".75" stroke-width="3"/>
+      <rect x="250" y="414" width="524" height="64" rx="32" fill="#fff" opacity=".22"/>
+      <circle cx="372" cy="512" r="46" fill="#fff"/>
+      <circle cx="512" cy="512" r="46" fill="#fff"/>
+      <circle cx="652" cy="512" r="46" fill="#fff" opacity=".38"/>`) },
+
+  B: { name: "Swiss drop", pitch: "Flat, Bauhaus-style. A black menu bar with one empty slot; the dot that left it sits big and orange below. Reads as a poster, not a gadget.",
+    svg: () => wrap(``, `
+      <rect width="1024" height="1024" fill="#F2EDE4"/>
+      <rect x="0" y="0" width="1024" height="350" fill="#141414"/>
+      <circle cx="560" cy="250" r="30" fill="#F2EDE4"/>
+      <circle cx="650" cy="250" r="30" fill="#F2EDE4"/>
+      <circle cx="740" cy="250" r="27" fill="none" stroke="#F2EDE4" stroke-width="6"/>
+      <circle cx="830" cy="250" r="30" fill="#F2EDE4"/>
+      <circle cx="430" cy="625" r="175" fill="#FF4A1C"/>
+      <circle cx="740" cy="770" r="42" fill="#141414"/>`) },
+
+  C: { name: "Drawer scene", pitch: "A little illustration of the product: a menu bar with dotm's pill active and the panel of hidden apps dropping under it. Most literal, most detail.",
+    svg: () => wrap(`
+      <linearGradient id="wp" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#FFB26B"/><stop offset=".5" stop-color="#FF6F91"/><stop offset="1" stop-color="#6E5CFF"/></linearGradient>
+      <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#2a0f4a" flood-opacity=".35"/></filter>`, `
+      <rect width="1024" height="1024" fill="url(#wp)"/>
+      <rect x="0" y="0" width="1024" height="230" fill="#fff" opacity=".55"/>
+      <rect x="0" y="228" width="1024" height="3" fill="#fff" opacity=".8"/>
+      <g fill="#1d1d1f" opacity=".7"><circle cx="190" cy="168" r="17"/><circle cx="262" cy="168" r="17"/><rect x="310" y="152" width="56" height="32" rx="9"/>
+        <circle cx="690" cy="168" r="17"/><rect x="740" y="152" width="56" height="32" rx="9"/><circle cx="846" cy="168" r="17"/></g>
+      <rect x="452" y="134" width="120" height="68" rx="34" fill="#fff"/>
+      <g fill="#1d1d1f"><circle cx="482" cy="168" r="10"/><circle cx="512" cy="168" r="10"/><circle cx="542" cy="168" r="10"/></g>
+      <g filter="url(#sh)"><rect x="282" y="262" width="460" height="420" rx="64" fill="#fff" opacity=".9"/></g>
+      <rect x="337" y="317" width="160" height="150" rx="40" fill="#34C759"/>
+      <rect x="527" y="317" width="160" height="150" rx="40" fill="#0A84FF"/>
+      <rect x="337" y="487" width="160" height="150" rx="40" fill="#FF9F0A"/>
+      <rect x="527" y="487" width="160" height="150" rx="40" fill="#FF375F"/>
+      <g fill="#fff"><circle cx="417" cy="392" r="30"/><rect x="577" y="362" width="60" height="60" rx="14"/>
+        <path d="M417 532 l34 60 h-68z"/><circle cx="607" cy="562" r="12"/><circle cx="607" cy="597" r="12"/><circle cx="642" cy="579" r="12"/></g>`) },
+
+  D: { name: "Dotted m", pitch: "Pure wordmark: a heavy rounded lowercase m wearing a lime dot. Says the name, not the feature; strongest at 16 pt.",
+    svg: () => wrap(`
+      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C2C2E"/><stop offset="1" stop-color="#121214"/></linearGradient>`, `
+      <rect width="1024" height="1024" fill="url(#bg)"/>
+      <path d="M300 740 V550 Q300 450 405 450 Q510 450 510 550 V740 M510 550 Q510 450 615 450 Q720 450 720 550 V740"
+            fill="none" stroke="#F5F5F7" stroke-width="112" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="512" cy="292" r="66" fill="#C6FF3D"/>`) },
+
+  E: { name: "Dot matrix", pitch: "Hardware LED panel: the top row is your menu bar, lit amber; the last two are switched off. Retro, dark, a bit of a gadget.",
+    svg: () => {
+      let dots = "";
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+        const x = 212 + c * 120, y = 272 + r * 120;
+        if (r === 0 && c < 4) dots += `<circle cx="${x}" cy="${y}" r="36" fill="#FFB020" filter="url(#led)"/>`;
+        else if (r === 0) dots += `<circle cx="${x}" cy="${y}" r="32" fill="none" stroke="#FFB020" stroke-opacity=".45" stroke-width="6"/>`;
+        else dots += `<circle cx="${x}" cy="${y}" r="34" fill="#fff" opacity=".07"/>`;
+      }
+      return wrap(`
+        <radialGradient id="bg" cx=".5" cy=".15" r=".9"><stop offset="0" stop-color="#2E2B28"/><stop offset="1" stop-color="#0B0B0C"/></radialGradient>
+        <filter id="led" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="16" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`, `
+        <rect width="1024" height="1024" fill="url(#bg)"/>${dots}`);
+    } },
+};
+
+// Neutral stand-ins for other apps, so the icon is judged among neighbours.
+const OTHERS = [["#8E8E93","#C7C7CC"],["#5AC8FA","#0A84FF"],["#34C759","#248A3D"],["#FF9500","#FF5E3A"],["#AF52DE","#5E5CE6"]].map(([a,b]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>${SQ.replace("/>", ' fill="url(#g)"/>')}<circle cx="512" cy="512" r="150" fill="#fff" opacity=".85"/></svg>`);
+
+const url = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const keys = Object.keys(VARIANTS);
+const img = (src, size, cls = "icon") => `<img class="${cls}" src="${src}" width="${size}" height="${size}">`;
+
+function render() {
+  const key = new URLSearchParams(location.search).get("variant")?.toUpperCase();
+  const k = keys.includes(key) ? key : "A";
+  const v = VARIANTS[k], me = url(v.svg()), others = OTHERS.map(url);
+  document.querySelectorAll("img.icon[data-size]").forEach(el => { el.src = me; el.width = el.height = +el.dataset.size; });
+  document.querySelectorAll("img[data-other]").forEach(el => { el.src = others[0]; el.width = el.height = +el.dataset.size; });
+  document.getElementById("pitch").textContent = v.pitch;
+  document.getElementById("label").textContent = `${k} · ${v.name}`;
+  document.getElementById("dock").innerHTML = [0,1,2,"me",3,4].map(i =>
+    `<div class="slot${i === "me" ? " me" : ""}">${img(i === "me" ? me : others[i], 64)}</div>`).join("");
+  const apps = ["Finder", "Mail", "Numbers", "dotm", "Pages", "Shortcuts"];
+  document.getElementById("finder").innerHTML = apps.map((n, i) => n === "dotm"
+    ? `<figure class="sel">${img(me, 64)}<figcaption>dotm</figcaption></figure>`
+    : `<figure>${img(others[i % 5], 64)}<figcaption>${n}</figcaption></figure>`).join("");
+  document.getElementById("all").innerHTML = keys.map(x =>
+    `<button data-k="${x}" aria-current="${x === k}">${img(url(VARIANTS[x].svg()), 96)}${x} · ${VARIANTS[x].name}</button>`).join("");
+  document.querySelectorAll("#all button").forEach(b => b.onclick = () => go(b.dataset.k));
+  return k;
+}
+function go(k) { history.replaceState(null, "", "?variant=" + k); render(); }
+function step(d) { const i = keys.indexOf(render()); go(keys[(i + d + keys.length) % keys.length]); }
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+render();
+</script>
+</body>
+</html>
