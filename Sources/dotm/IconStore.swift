@@ -24,17 +24,18 @@ final class IconStore {
 
   /// Crops each item out of one screenshot of the main display's menu bar. Call while items are visible.
   func capture(_ items: [BarItem]) async {
+    // Capture MenuBarAgent's "Menubar" window alone: transparent background, no wallpaper behind the glyphs.
     guard CGPreflightScreenCaptureAccess(), !items.isEmpty,
-      let content = try? await SCShareableContent.current,
-      let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else { return }
+      let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+      let bar = content.windows.first(where: { $0.title == "Menubar" && $0.frame.minX == 0 && $0.frame.minY == 0 }) else { return }
     let scale = NSScreen.main?.backingScaleFactor ?? 2
     let cfg = SCStreamConfiguration()
-    cfg.sourceRect = CGRect(x: 0, y: 0, width: CGFloat(display.width), height: 40)
-    cfg.width = Int(CGFloat(display.width) * scale)
-    cfg.height = Int(40 * scale)
+    cfg.width = Int(bar.frame.width * scale)
+    cfg.height = Int(bar.frame.height * scale)
     cfg.showsCursor = false
+    cfg.ignoreShadowsSingleWindow = true
     guard let shot = try? await SCScreenshotManager.captureImage(
-      contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg) else { return }
+      contentFilter: SCContentFilter(desktopIndependentWindow: bar), configuration: cfg) else { return }
     for item in items {
       let r = CGRect(x: item.frame.minX * scale, y: item.frame.minY * scale, width: item.frame.width * scale, height: item.frame.height * scale)
       guard item.frame.width > 4, let crop = shot.cropping(to: r.intersection(CGRect(x: 0, y: 0, width: shot.width, height: shot.height))) else { continue }

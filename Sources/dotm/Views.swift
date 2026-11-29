@@ -5,7 +5,7 @@ struct IconView: View {
   let id: String
   var body: some View {
     let _ = c.iconRevision
-    Image(nsImage: IconStore.shared.image(id)).resizable().scaledToFit().frame(maxWidth: 70, maxHeight: 22)
+    Image(nsImage: IconStore.shared.image(id)).resizable().scaledToFit().frame(height: 22)  // width follows the icon
   }
 }
 
@@ -35,12 +35,12 @@ private struct SectionList: View {
       VStack(spacing: 2) {
         ForEach(ids, id: \.self) { id in
           HStack(spacing: 10) {
-            IconView(c: c, id: id).frame(width: 70, alignment: .leading)
+            IconView(c: c, id: id).frame(width: 40)
             Text(c.name(id)).foregroundStyle(c.isRunning(id) ? .primary : .secondary)
             Spacer()
           }
           .padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
-          .draggable(id) { IconView(c: c, id: id).frame(width: 70, height: 22) }  // fixed preview, not a live row snapshot
+          .draggable(id) { IconView(c: c, id: id) }  // fixed preview, not a live row snapshot
           .dropDestination(for: String.self) { dropped, _ in
             guard let d = dropped.first else { return false }
             c.move(d, toHidden: hidden, before: id); return true
@@ -63,14 +63,14 @@ struct PanelView: View {
   let onPick: (String) -> Void
   var body: some View {
     let ids = c.hiddenIDs.filter(c.isRunning)
-    HStack(spacing: 10) {
+    HStack(spacing: 4) {
       if ids.isEmpty { Text("Nothing hidden").font(.caption).foregroundStyle(.secondary) }
       ForEach(ids, id: \.self) { id in
         Button { onPick(id) } label: { IconView(c: c, id: id) }
           .buttonStyle(.plain).help(c.name(id))
       }
     }
-    .padding(.horizontal, 12).padding(.vertical, 8)
+    .padding(.horizontal, 8).padding(.vertical, 6)
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
   }
 }

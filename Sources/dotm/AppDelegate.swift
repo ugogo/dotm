@@ -2,13 +2,14 @@ import SwiftUI
 import AppKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   let controller = Controller()
   private var statusItem: NSStatusItem!
   private var panel: NSPanel?
   private var arranger: NSWindow?
   private var permissions: NSWindow?
   private var panelMonitor: Any?
+  private var panelClosedAt = Date.distantPast
 
   func applicationDidFinishLaunching(_ n: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -42,15 +43,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     w.title = title
     w.contentView = NSHostingView(rootView: content)
     w.isReleasedWhenClosed = false
+    w.delegate = self
     w.center()
-    NSApp.activate()
-    w.makeKeyAndOrderFront(nil)
+    bringToFront(w)
     return w
   }
 
+  /// The click lands in MenuBarAgent, so NSApp.activate() is refused and even orderFrontRegardless leaves the
+  /// window behind the frontmost app. Float it until the user focuses it, then make it a normal window again.
+  private func bringToFront(_ w: NSWindow) {
+    w.level = .floating
+    NSApp.activate()
+    w.makeKeyAndOrderFront(nil)
+    w.orderFrontRegardless()
+  }
+
+  func windowDidBecomeKey(_ n: Notification) { (n.object as? NSWindow)?.level = .normal }
+
   private func showArranger() {
     controller.requestSync(after: 0)
-    if let a = arranger { NSApp.activate(); a.makeKeyAndOrderFront(nil); return }
+    if let a = arranger { bringToFront(a); return }
     arranger = window(NSSize(width: 340, height: 400), title: "dotm", content: ArrangerView(c: controller))
   }
 
@@ -65,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func togglePanel() {
     if panel != nil { closePanel(); return }
+    // On macOS 27 MenuBarAgent draws our icon, so clicking it fires the outside-click monitor first and
+    // the panel is already closed by the time this runs: treat that as the toggle-off.
+    if Date().timeIntervalSince(panelClosedAt) < 0.5 { return }
     let host = NSHostingView(rootView: PanelView(c: controller) { [weak self] id in
       self?.closePanel()
       Task { await self?.controller.openHidden(id) }
@@ -89,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func closePanel() {
+    if panel != nil { panelClosedAt = Date() }
     panel?.close()
     panel = nil
     if let m = panelMonitor { NSEvent.removeMonitor(m) }
