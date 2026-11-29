@@ -45,5 +45,3 @@ macOS 27 draws every menu bar item in one system process (`MenuBarAgent`) and of
 - Opening the arranger briefly shows every icon while dotm rescans the bar.
 - Main display only.
 - A macOS update can break any of the private pieces above.
-
-`spike/` holds the throwaway scripts that proved hiding, listing and moving on macOS 27.2.
