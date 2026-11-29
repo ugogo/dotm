@@ -15,10 +15,11 @@ final class IconStore {
   func image(_ id: String) -> NSImage {
     if let c = cache[id] { return c }
     if let img = NSImage(contentsOf: dir.appendingPathComponent("\(id).png")) { cache[id] = img; return img }
-    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
-      return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
-    }
-    return NSWorkspace.shared.icon(forFile: url.path)
+    // Cached too: a fresh NSImage on every redraw makes SwiftUI re-decode it and flicker.
+    let img = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { NSWorkspace.shared.icon(forFile: $0.path) }
+      ?? NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
+    cache[id] = img
+    return img
   }
 
   /// Crops each item out of one screenshot of the main display's menu bar. Call while items are visible.

@@ -15,6 +15,7 @@ final class Controller {
   @ObservationIgnored private var clock: BarItem?
   @ObservationIgnored private var syncing = false
   @ObservationIgnored private var syncAgain = false
+  @ObservationIgnored private var pendingRescan = false
   @ObservationIgnored private var syncTask: Task<Void, Never>?
   @ObservationIgnored private var liftTask: Task<Void, Never>?
   @ObservationIgnored private var liftMonitor: Any?
@@ -70,13 +71,15 @@ final class Controller {
     }
     Settings.order = order
     Settings.hidden = Array(hidden)
-    requestSync(after: 1)
+    requestSync(after: 1, rescan: false)  // no unhide/rescan: that made every icon flash on each edit
   }
 
-  // MARK: sync (unhide -> read -> capture -> reorder -> hide)
+  // MARK: sync ([unhide -> read -> capture] -> reorder -> hide)
 
-  /// Debounced; also used when the arranger opens, since items that appeared while hiding are only visible unhidden.
-  func requestSync(after seconds: Double) {
+  /// Debounced. `rescan` unhides everything to read and capture the bar (arranger opening, new menu bar app),
+  /// since items that appeared while hiding are only visible unhidden; edits skip it.
+  func requestSync(after seconds: Double, rescan: Bool = true) {
+    pendingRescan = pendingRescan || rescan
     syncTask?.cancel()
     syncTask = Task {
       try? await Task.sleep(for: .seconds(seconds))
@@ -90,15 +93,21 @@ final class Controller {
     repeat {
       syncAgain = false
       await endLift(reapply: false)
-      let wasActive = visibility.isActive
-      visibility.release()
-      if wasActive { try? await Task.sleep(for: .milliseconds(700)) }
-      let snap = await MenuBarInventory.scan()
-      clock = snap.clock
-      let merged = Logic.merge(order: order, seen: snap.items.map(\.bundleID))
-      if merged != order { order = merged; Settings.order = merged }
-      await IconStore.shared.capture(snap.items)
-      iconRevision += 1
+      if pendingRescan {
+        pendingRescan = false
+        let wasActive = visibility.isActive
+        visibility.release()
+        if wasActive { try? await Task.sleep(for: .milliseconds(700)) }
+        let snap = await MenuBarInventory.scan()
+        clock = snap.clock
+        let merged = Logic.merge(order: order, seen: snap.items.map(\.bundleID))
+        if merged != order { order = merged; Settings.order = merged }
+        await IconStore.shared.capture(snap.items)
+        iconRevision += 1
+      } else {
+        await applyHiding()  // show items just moved to Visible before ordering them
+        try? await Task.sleep(for: .milliseconds(500))
+      }
       for _ in 0..<2 where await ItemMover.reorder(desired: visibleIDs) {}  // capped: two passes per sync
       await applyHiding()
     } while syncAgain

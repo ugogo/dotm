@@ -40,7 +40,7 @@ private struct SectionList: View {
             Spacer()
           }
           .padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
-          .draggable(id)
+          .draggable(id) { IconView(c: c, id: id).frame(width: 70, height: 22) }  // fixed preview, not a live row snapshot
           .dropDestination(for: String.self) { dropped, _ in
             guard let d = dropped.first else { return false }
             c.move(d, toHidden: hidden, before: id); return true

@@ -9,10 +9,13 @@ final class MenuBarVisibility {
   private typealias ActivateFn = @convention(c) (AnyObject, Selector, AnyObject, @escaping @convention(block) @Sendable (NSError?) -> Void) -> Void
 
   private var assertion: NSObject?
+  private var allowed: [String] = []
   var isActive: Bool { assertion != nil }
 
   /// Replaces any current restriction with one allowing `bundles` (plus all system items 0..<64).
+  /// No-op when that exact list is already held: swapping assertions can flash hidden items.
   func show(allowing bundles: [String]) async {
+    guard assertion == nil || bundles != allowed else { return }
     guard dlopen("/System/Library/PrivateFrameworks/MenuBarClientCore.framework/MenuBarClientCore", RTLD_NOW) != nil,
       let confCls = NSClassFromString("MBAssessmentModeConfiguration") as? NSObject.Type,
       let assertCls = NSClassFromString("MBAssessmentModeAssertion") as? NSObject.Type
@@ -31,6 +34,7 @@ final class MenuBarVisibility {
     if let error { NSLog("dotm: activate failed: %@", error); return }
     let old = assertion
     assertion = new
+    allowed = bundles
     old?.perform(NSSelectorFromString("invalidate"))
   }
 
