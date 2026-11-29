@@ -1,0 +1,51 @@
+import Foundation
+
+struct Move: Equatable { let src: String; let dst: String }  // put `src` immediately left of `dst`
+
+/// Pure logic, covered by `dotm --selfcheck`.
+enum Logic {
+  /// Moves turning `current` into `desired` (same set), each "put src just left of dst".
+  /// Walks desired right to left so each placement keeps the already-chained tail intact.
+  static func plan(current: [String], desired: [String]) -> [Move] {
+    var cur = current, moves: [Move] = []
+    guard desired.count > 1 else { return [] }
+    for i in stride(from: desired.count - 2, through: 0, by: -1) {
+      let s = desired[i], d = desired[i + 1]
+      guard let si = cur.firstIndex(of: s), let di = cur.firstIndex(of: d), si + 1 != di else { continue }
+      cur.remove(at: si)
+      cur.insert(s, at: cur.firstIndex(of: d)!)
+      moves.append(Move(src: s, dst: d))
+    }
+    return moves
+  }
+
+  /// Adds never-seen ids (in `seen`, on-screen order) to `order`, each right after the id before it on screen.
+  static func merge(order: [String], seen: [String]) -> [String] {
+    var out = order
+    for (i, id) in seen.enumerated() where !out.contains(id) {
+      let at = i > 0 ? (out.firstIndex(of: seen[i - 1]).map { $0 + 1 } ?? out.count) : 0
+      out.insert(id, at: at)
+    }
+    return out
+  }
+
+  static func selfCheck() {
+    func check(_ ok: Bool, _ msg: String) { if !ok { fatalError("selfcheck failed: \(msg)") } }
+    for n in 0...8 {
+      for _ in 0..<200 {
+        let a = (0..<n).map(String.init), cur = a.shuffled(), want = a.shuffled()
+        var sim = cur
+        for m in plan(current: cur, desired: want) {
+          sim.remove(at: sim.firstIndex(of: m.src)!)
+          sim.insert(m.src, at: sim.firstIndex(of: m.dst)!)
+        }
+        check(sim == want, "plan \(cur) -> \(want) gave \(sim)")
+      }
+    }
+    check(plan(current: ["a", "b", "c"], desired: ["a", "b", "c"]).isEmpty, "no-op plan")
+    check(merge(order: [], seen: ["a", "b"]) == ["a", "b"], "merge initial")
+    check(merge(order: ["a", "c"], seen: ["a", "b", "c"]) == ["a", "b", "c"], "merge middle")
+    check(merge(order: ["b"], seen: ["a", "b"]) == ["a", "b"], "merge front")
+    print("selfcheck ok")
+  }
+}
