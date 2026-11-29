@@ -10,6 +10,12 @@ final class Controller {
   var hidden = Set(Settings.hidden)
   var iconRevision = 0
   var launchAtLogin = SMAppService.mainApp.status == .enabled
+  var menuIcon = Settings.menuIcon {
+    didSet { Settings.menuIcon = menuIcon; onMenuIconChange?(menuIcon) }
+  }
+  /// Whether the real menu bar is dark, so shelves and the panel match the captured glyph colours.
+  var barIsDark = true
+  @ObservationIgnored var onMenuIconChange: ((MenuIcon) -> Void)?
 
   @ObservationIgnored private let visibility = MenuBarVisibility()
   @ObservationIgnored private var clock: BarItem?

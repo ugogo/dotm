@@ -14,7 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   func applicationDidFinishLaunching(_ n: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     if let b = statusItem.button {
-      b.image = NSImage(systemSymbolName: "line.3.horizontal.decrease", accessibilityDescription: "dotm")
+      setMenuIcon(controller.menuIcon)
+      controller.onMenuIconChange = { [weak self] in self?.setMenuIcon($0) }
       b.target = self
       b.action = #selector(clicked)
       b.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -33,15 +34,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   func applicationWillTerminate(_ n: Notification) { controller.stop() }
 
   @objc private func clicked() {
+    if let b = statusItem.button {  // the bar follows the wallpaper; refresh before drawing anything that mimics it
+      controller.barIsDark = b.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
     if NSApp.currentEvent?.type == .rightMouseUp { closePanel(); showArranger() } else { togglePanel() }
+  }
+
+  private func setMenuIcon(_ icon: MenuIcon) {
+    statusItem.button?.image = NSImage(systemSymbolName: icon.rawValue, accessibilityDescription: "dotm")
   }
 
   // MARK: windows
 
-  private func window(_ size: NSSize, title: String, content: some View) -> NSWindow {
-    let w = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+  /// A titled window sized to its SwiftUI content (the content view keeps it fitted as the content changes).
+  private func window(title: String, content: some View) -> NSWindow {
+    let host = NSHostingView(rootView: content)
+    let w = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .closable], backing: .buffered, defer: false)
     w.title = title
-    w.contentView = NSHostingView(rootView: content)
+    w.contentView = host
     w.isReleasedWhenClosed = false
     w.delegate = self
     w.center()
@@ -63,11 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private func showArranger() {
     controller.requestSync(after: 0)
     if let a = arranger { bringToFront(a); return }
-    arranger = window(NSSize(width: 340, height: 400), title: "dotm", content: ArrangerView(c: controller))
+    arranger = window(title: "dotm", content: ArrangerView(c: controller))
   }
 
   private func showPermissions() {
-    permissions = window(NSSize(width: 380, height: 200), title: "dotm permissions", content: PermissionView { [weak self] in
+    permissions = window(title: "dotm permissions", content: PermissionView { [weak self] in
       Settings.permissionsDismissed = true
       self?.permissions?.close()
     })
@@ -80,10 +90,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // On macOS 27 MenuBarAgent draws our icon, so clicking it fires the outside-click monitor first and
     // the panel is already closed by the time this runs: treat that as the toggle-off.
     if Date().timeIntervalSince(panelClosedAt) < 0.5 { return }
-    let host = NSHostingView(rootView: PanelView(c: controller) { [weak self] id in
+    let host = NSHostingView(rootView: PanelView(c: controller, onPick: { [weak self] id in
       self?.closePanel()
       Task { await self?.controller.openHidden(id) }
-    })
+    }, onArrange: { [weak self] in
+      self?.closePanel()
+      self?.showArranger()
+    }))
     let p = NSPanel(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     p.contentView = host
     p.isOpaque = false
