@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="dotm icon: five dots in a row, the last three fading out">
+
 # dotm
 
 A small menu bar manager for macOS 27. Hide the menu bar icons you rarely need, reach them from one icon, and put the rest in the order you want.
@@ -24,6 +26,8 @@ dotm asks for both on first launch.
 ```
 
 Builds a release, assembles and signs `build/dotm.app` with your "Apple Development" certificate (override with `IDENTITY=...`), runs the self-check, and copies it to `/Applications`. A stable signature keeps the permissions granted across rebuilds.
+
+The app icon is `Resources/AppIcon.icon`, an Icon Composer file (open it in Xcode's Icon Composer to edit). `build.sh` compiles it with `actool`, and macOS 27 adds the Liquid Glass, dark and tinted looks.
 
 dotm has to run from `/Applications`: macOS 27 only lets apps installed there stay visible while others are hidden.
 
