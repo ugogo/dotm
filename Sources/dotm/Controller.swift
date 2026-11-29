@@ -30,12 +30,18 @@ final class Controller {
   @ObservationIgnored private var liftBundle = ""
   @ObservationIgnored private var runningWatch: AnyCancellable?
   @ObservationIgnored private var lastRunning = Set<String>()
+  /// MenuBarAgent items (battery, Wi-Fi...) seen on the last rescan: the system counterpart of a running app.
+  @ObservationIgnored private var systemShown = Set<String>()
   private let ownID = Bundle.main.bundleIdentifier ?? "dev.ugogo.dotm"
+  /// Apple processes whose app name doesn't say which menu bar item they draw.
+  private let appleNames = ["com.apple.systemuiserver": "Siri", "com.apple.campo": "Spotlight", "com.apple.TextInputMenuAgent": "Input Menu"]
 
   var visibleIDs: [String] { order.filter { !hidden.contains($0) } }
   var hiddenIDs: [String] { order.filter { hidden.contains($0) } }
-  func isRunning(_ id: String) -> Bool { runningIDs().contains(id) }
+  private func isFixed(_ id: String) -> Bool { id.hasPrefix("com.apple.") || SystemItems.isSystem(id) }
+  func isRunning(_ id: String) -> Bool { systemShown.contains(id) || runningIDs().contains(id) }
   func name(_ id: String) -> String {
+    if let n = SystemItems.item(id)?.name ?? appleNames[id] { return n }
     guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
     return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
   }
@@ -106,7 +112,10 @@ final class Controller {
         if wasActive { try? await Task.sleep(for: .milliseconds(700)) }
         let snap = await MenuBarInventory.scan()
         clock = snap.clock
-        let merged = Logic.merge(order: order, seen: snap.items.map(\.bundleID))
+        let seen = snap.items.map(\.bundleID)
+        let system = Set(seen.filter(SystemItems.isSystem))
+        if !system.isEmpty { systemShown = system }  // empty = not identified this time; keep hiding what we knew
+        let merged = Logic.pinFixed(order: Logic.merge(order: order, seen: seen), seen: seen, fixed: isFixed)
         if merged != order { order = merged; Settings.order = merged }
         await IconStore.shared.capture(snap.items)
         iconRevision += 1
@@ -114,7 +123,10 @@ final class Controller {
         await applyHiding()  // show items just moved to Visible before ordering them
         try? await Task.sleep(for: .milliseconds(500))
       }
-      for _ in 0..<2 where await ItemMover.reorder(desired: visibleIDs) {}  // capped: two passes per sync
+      // Apple's items keep macOS's order: system items are named from its saved positions, which a ⌘-drag could
+      // outdate, and Siri/Spotlight/input joined `order` late, so their slots there were never chosen by the user.
+      let movable = visibleIDs.filter { !isFixed($0) }
+      for _ in 0..<2 where await ItemMover.reorder(desired: movable) {}  // capped: two passes per sync
       await applyHiding()
     } while syncAgain
     syncing = false
@@ -131,12 +143,13 @@ final class Controller {
     if agentLaunched { requestSync(after: 1) } else if visibility.isActive, !lifted { Task { await applyHiding() } }
   }
 
-  /// Hide every hidden-set app that is running; everything else (running or known) stays allowed.
+  /// Hide every hidden-set app or system item that is present; everything else (running or known) stays allowed.
   private func applyHiding(extra: Set<String> = []) async {
-    let running = runningIDs()
+    let running = runningIDs().union(systemShown)
     let hide = hidden.subtracting(extra)
     guard !hide.isDisjoint(with: running) else { visibility.release(); return }
-    await visibility.show(allowing: running.union(order).union([ownID]).subtracting(hide).sorted())
+    let bundles = running.union(order).union([ownID]).subtracting(hide).filter { !SystemItems.isSystem($0) }
+    await visibility.show(allowing: bundles.sorted(), blocking: Set(hide.compactMap { SystemItems.item($0)?.number }))
   }
 
   private func runningIDs() -> Set<String> {
@@ -148,7 +161,7 @@ final class Controller {
   /// Unhides `id`, presses its menu bar item, re-hides after the next click elsewhere (15 s fallback).
   func openHidden(_ id: String) async {
     lifted = true
-    liftBundle = id
+    liftBundle = SystemItems.isSystem(id) ? "com.apple.controlcenter" : id  // ControlCenter owns the system items' menus
     await applyHiding(extra: [id])
     try? await Task.sleep(for: .milliseconds(500))
     var item = MenuBarInventory.read().items.first { $0.bundleID == id }
@@ -157,7 +170,7 @@ final class Controller {
       try? await Task.sleep(for: .milliseconds(600))
       item = MenuBarInventory.read().items.first { $0.bundleID == id }
     }
-    if let item { MenuBarInventory.press(item) }
+    if let item { await MenuBarInventory.press(item) }
     beginLift(fallback: 15, reapplyDelay: 0.6)
   }
 
@@ -171,11 +184,7 @@ final class Controller {
     visibility.release()
     try? await Task.sleep(for: .milliseconds(300))
     // AXPress on the clock is ignored; a plain synthetic click opens Notification Center.
-    let at = CGPoint(x: clock.frame.midX, y: clock.frame.midY)
-    for t in [CGEventType.leftMouseDown, .leftMouseUp] {
-      CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
-      try? await Task.sleep(for: .milliseconds(40))
-    }
+    await MenuBarInventory.click(at: CGPoint(x: clock.frame.midX, y: clock.frame.midY))
     try? await Task.sleep(for: .milliseconds(400))  // don't let our own click count as an outside click
     beginLift(fallback: 30, reapplyDelay: 1.0)
   }

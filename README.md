@@ -37,7 +37,8 @@ macOS 27 draws every menu bar item in one system process (`MenuBarAgent`) and of
 
 | File | What it does |
 |---|---|
-| `MenuBarVisibility.swift` | Hides apps through the private `MenuBarClientCore` allow-list (the API behind exam mode). Hiding ends when dotm quits, so a crash never leaves icons stuck hidden. |
+| `MenuBarVisibility.swift` | Hides apps and system items through the private `MenuBarClientCore` allow-list (the API behind exam mode). Hiding ends when dotm quits, so a crash never leaves icons stuck hidden. |
+| `SystemItems.swift` | Battery, Wi-Fi, Bluetooth, Sound, Control Center and the other items `MenuBarAgent` draws itself: their exam-mode numbers, and how to tell them apart (Control Center's saved menu bar order). |
 | `MenuBarInventory.swift` | Lists menu bar items and their positions through Accessibility. |
 | `ItemMover.swift` | Reorders items with synthetic ⌘-drags. macOS doesn't save these moves, so dotm stores the order and re-applies it. |
 | `IconStore.swift` | Captures each icon from the menu bar window with ScreenCaptureKit. |
@@ -45,7 +46,8 @@ macOS 27 draws every menu bar item in one system process (`MenuBarAgent`) and of
 ## Known limits
 
 - Hiding works per app, not per icon, and only for apps installed in `/Applications`.
-- Spotlight, Siri, Focus, Now Playing and the input menu are hidden by macOS whenever any app is hidden; Wi-Fi, battery, sound and Control Center stay visible.
+- Apple's items can be hidden but keep macOS's order: dragging them within the Shown row doesn't move them. Tested: battery, Wi-Fi, Control Center, Spotlight, input menu. Bluetooth, Sound, Display, Keyboard Brightness and Screen Mirroring use the same path but weren't tested.
+- Other Control Center items (Focus, Now Playing, AirDrop...) have no exam-mode slot, so macOS hides them whenever anything is hidden. The clock can't be hidden.
 - Opening the arranger briefly shows every icon while dotm rescans the bar.
 - Main display only.
 - A macOS update can break any of the private pieces above.

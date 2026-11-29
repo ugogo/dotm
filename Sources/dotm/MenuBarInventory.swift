@@ -16,12 +16,13 @@ extension BarItem: @unchecked Sendable {}
 @MainActor
 enum MenuBarInventory {
   private static var barPIDs: Set<pid_t> = []
+  private nonisolated static let agent = "com.apple.MenuBarAgent"
 
   /// Full scan of every running app, off the main thread. Remembers which pids have menu bar items.
   static func scan() async -> (items: [BarItem], clock: BarItem?) {
-    let apps = refs(nil)
+    let apps = refs(nil), blocked = SystemItems.blocked
     let t0 = Date()
-    let r = await Task.detached { read(apps) }.value
+    let r = await Task.detached { read(apps, blocked: blocked) }.value
     barPIDs = r.pids
     NSLog("dotm: full scan %d apps, %d bar pids, %.0f ms", apps.count, r.pids.count, Date().timeIntervalSince(t0) * 1000)
     return (r.items, r.clock)
@@ -32,7 +33,7 @@ enum MenuBarInventory {
   static func read(known: [String] = Settings.order) -> (items: [BarItem], clock: BarItem?) {
     let t0 = Date()
     let pids = barPIDs.union(NSWorkspace.shared.runningApplications.filter { known.contains($0.bundleIdentifier ?? "") }.map(\.processIdentifier))
-    let r = read(refs(pids))
+    let r = read(refs(pids), blocked: SystemItems.blocked)
     NSLog("dotm: targeted read %.0f ms", Date().timeIntervalSince(t0) * 1000)
     return (r.items, r.clock)
   }
@@ -44,12 +45,12 @@ enum MenuBarInventory {
     }
   }
 
-  /// `items`: third-party apps (first item per app) in x order. `clock`: rightmost item of all.
-  private nonisolated static func read(_ apps: [AppRef]) -> (items: [BarItem], clock: BarItem?, pids: Set<pid_t>) {
+  /// `items`: apps (first item per app) and MenuBarAgent's own items (`system.*`), in x order. `clock`: rightmost item of all.
+  private nonisolated static func read(_ apps: [AppRef], blocked: Set<Int>?) -> (items: [BarItem], clock: BarItem?, pids: Set<pid_t>) {
     var all: [BarItem] = [], pids = Set<pid_t>()
     for app in apps {
       let el = AXUIElementCreateApplication(app.pid)
-      AXUIElementSetMessagingTimeout(el, 0.25)
+      AXUIElementSetMessagingTimeout(el, app.bundleID == agent ? 1.5 : 0.25)  // MenuBarAgent answers slowly
       guard let bar = attr(el, "AXExtrasMenuBar"),
         let kids = attr(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] else { continue }
       pids.insert(app.pid)
@@ -62,14 +63,23 @@ enum MenuBarInventory {
     }
     all.sort { $0.frame.minX < $1.frame.minX }
     var seen = Set<String>()
-    let items = all.filter {
-      !$0.bundleID.hasPrefix("com.apple.") && $0.bundleID != "dev.ugogo.dotm" && seen.insert($0.bundleID).inserted
-    }
-    return (items, all.last, pids)
+    let owned = all.filter { $0.bundleID != agent && $0.bundleID != "dev.ugogo.dotm" && seen.insert($0.bundleID).inserted }
+    let system = SystemItems.label(Array(all.filter { $0.bundleID == agent }.dropLast()), blocked: blocked)  // last one is the clock
+    return ((owned + system).sorted { $0.frame.minX < $1.frame.minX }, all.last, pids)
   }
 
-  static func press(_ item: BarItem) {
-    AXUIElementPerformAction(item.element, kAXPressAction as CFString)
+  static func press(_ item: BarItem) async {
+    // MenuBarAgent's own items (battery, Wi-Fi...) have no AXPress; a plain click opens them.
+    if AXUIElementPerformAction(item.element, kAXPressAction as CFString) != .success {
+      await click(at: CGPoint(x: item.frame.midX, y: item.frame.midY))
+    }
+  }
+
+  static func click(at p: CGPoint) async {
+    for t in [CGEventType.leftMouseDown, .leftMouseUp] {
+      CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+      try? await Task.sleep(for: .milliseconds(40))
+    }
   }
 
   private nonisolated static func attr(_ e: AXUIElement, _ a: String) -> AnyObject? {

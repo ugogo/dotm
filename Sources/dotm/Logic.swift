@@ -29,6 +29,14 @@ enum Logic {
     return out
   }
 
+  /// Moves the ids dotm doesn't reorder after the others, in their on-screen order (unseen ones keep their place
+  /// among them). shortcut: assumes Apple's items sit right of every app's, as macOS places them; an app ⌘-dragged
+  /// among them shows a slot off in the arranger.
+  static func pinFixed(order: [String], seen: [String], fixed: (String) -> Bool) -> [String] {
+    let onScreen = seen.filter(fixed)
+    return order.filter { !fixed($0) } + order.filter { fixed($0) && !onScreen.contains($0) } + onScreen
+  }
+
   static func selfCheck() {
     func check(_ ok: Bool, _ msg: String) { if !ok { fatalError("selfcheck failed: \(msg)") } }
     for n in 0...8 {
@@ -46,6 +54,18 @@ enum Logic {
     check(merge(order: [], seen: ["a", "b"]) == ["a", "b"], "merge initial")
     check(merge(order: ["a", "c"], seen: ["a", "b", "c"]) == ["a", "b", "c"], "merge middle")
     check(merge(order: ["b"], seen: ["a", "b"]) == ["a", "b"], "merge front")
+    let isFixed = { (id: String) in id.hasPrefix("x.") }
+    check(pinFixed(order: ["x.b", "a", "x.a", "b", "x.c"], seen: ["b", "x.a", "a", "x.b"], fixed: isFixed)
+      == ["a", "b", "x.c", "x.a", "x.b"], "pinFixed")
+    let prefs: [String: Any] = [
+      "NSStatusItem VisibleCC WiFi": 1, "NSStatusItem Preferred Position WiFi": 293,
+      "NSStatusItem VisibleCC Battery": 1, "NSStatusItem Preferred Position Battery": 185,
+      "NSStatusItem VisibleCC BentoBox-0": 1, "NSStatusItem Preferred Position BentoBox-0": 143,
+      "NSStatusItem VisibleCC Clock": 1, "NSStatusItem VisibleCC Sound": 0,
+      "NSStatusItem VisibleCC FocusModes": 1, "NSStatusItem Preferred Position FocusModes": 250,
+    ]
+    check(SystemItems.expected(prefs: prefs, blocked: nil) == ["system.wifi", nil, "system.battery", "system.controlcenter"], "system order")
+    check(SystemItems.expected(prefs: prefs, blocked: [0]) == ["system.wifi", "system.controlcenter"], "system order while hiding")
     print("selfcheck ok")
   }
 }

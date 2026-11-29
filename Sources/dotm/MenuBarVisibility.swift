@@ -10,12 +10,13 @@ final class MenuBarVisibility {
 
   private var assertion: NSObject?
   private var allowed: [String] = []
+  private var blocked: Set<Int> = []
   var isActive: Bool { assertion != nil }
 
-  /// Replaces any current restriction with one allowing `bundles` (plus all system items 0..<64).
-  /// No-op when that exact list is already held: swapping assertions can flash hidden items.
-  func show(allowing bundles: [String]) async {
-    guard assertion == nil || bundles != allowed else { return }
+  /// Replaces any current restriction with one allowing `bundles` and system items 0..<64 except `system`.
+  /// No-op when that exact restriction is already held: swapping assertions can flash hidden items.
+  func show(allowing bundles: [String], blocking system: Set<Int> = []) async {
+    guard assertion == nil || bundles != allowed || system != blocked else { return }
     guard dlopen("/System/Library/PrivateFrameworks/MenuBarClientCore.framework/MenuBarClientCore", RTLD_NOW) != nil,
       let confCls = NSClassFromString("MBAssessmentModeConfiguration") as? NSObject.Type,
       let assertCls = NSClassFromString("MBAssessmentModeAssertion") as? NSObject.Type
@@ -24,7 +25,7 @@ final class MenuBarVisibility {
     let actSel = NSSelectorFromString("activateWithConfiguration:completionHandler:")
     guard let conf = unsafeBitCast(class_getMethodImplementation(confCls, initSel), to: InitFn.self)(
       confCls.perform(NSSelectorFromString("alloc")).takeUnretainedValue(), initSel,
-      (0..<64).map { $0 as NSNumber } as NSArray, bundles as NSArray)
+      (0..<64).filter { !system.contains($0) }.map { $0 as NSNumber } as NSArray, bundles as NSArray)
     else { return }
     let new = assertCls.init()
     let activate = unsafeBitCast(class_getMethodImplementation(assertCls, actSel), to: ActivateFn.self)
@@ -35,11 +36,14 @@ final class MenuBarVisibility {
     let old = assertion
     assertion = new
     allowed = bundles
+    blocked = system
+    SystemItems.blocked = system
     old?.perform(NSSelectorFromString("invalidate"))
   }
 
   func release() {
     assertion?.perform(NSSelectorFromString("invalidate"))
     assertion = nil
+    SystemItems.blocked = nil
   }
 }
