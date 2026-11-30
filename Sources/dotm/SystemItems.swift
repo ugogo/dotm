@@ -25,10 +25,7 @@ enum SystemItems {
 
   /// Ids for MenuBarAgent's items left to right (clock excluded), or [] if they don't line up with what prefs expect.
   static func label(_ frames: [BarItem], blocked: Set<Int>?) -> [BarItem] {
-    let domain = "com.apple.controlcenter" as CFString
-    CFPreferencesAppSynchronize(domain)
-    let prefs = CFPreferencesCopyMultiple(nil, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: Any] ?? [:]
-    let want = expected(prefs: prefs, blocked: blocked)
+    let want = expected(prefs: prefs(), blocked: blocked)
     guard want.count == frames.count else {
       NSLog("dotm: %d system items on screen, prefs expect %d; skipping them", frames.count, want.count)
       return []
@@ -36,6 +33,12 @@ enum SystemItems {
     return zip(frames, want).compactMap { f, id in
       id.flatMap(item).map { BarItem(bundleID: $0.id, name: $0.name, frame: f.frame, element: f.element) }
     }
+  }
+
+  static func prefs() -> [String: Any] {
+    let domain = "com.apple.controlcenter" as CFString
+    CFPreferencesAppSynchronize(domain)
+    return CFPreferencesCopyMultiple(nil, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: Any] ?? [:]
   }
 
   /// What MenuBarAgent should be drawing left to right, clock excluded: "NSStatusItem VisibleCC <name>" marks shown
@@ -49,7 +52,8 @@ enum SystemItems {
       return (name, (prefs["NSStatusItem Preferred Position \(name)"] as? NSNumber)?.doubleValue ?? 0)
     }
     var out: [String?] = []
-    for s in shown.sorted(by: { $0.pos > $1.pos }) {
+    // Name breaks ties (an item never moved may have no position): prefs come back in random order.
+    for s in shown.sorted(by: { ($0.pos, $1.name) > ($1.pos, $0.name) }) {
       let base = String(s.name.prefix { $0 != "-" })  // "BentoBox-0" -> "BentoBox"
       if base == "Clock" { continue }
       let it = all.first { $0.pref == base }

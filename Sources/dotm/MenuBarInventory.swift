@@ -29,11 +29,12 @@ enum MenuBarInventory {
   }
 
   /// Quick read of the pids known from the last scan, plus running apps already in `known`
-  /// (a known app relaunched since the scan has a new pid).
-  static func read(known: [String] = Settings.order) -> (items: [BarItem], clock: BarItem?) {
+  /// (a known app relaunched since the scan has a new pid). Off the main thread: MenuBarAgent can take seconds.
+  static func read(known: [String] = Settings.order) async -> (items: [BarItem], clock: BarItem?) {
     let t0 = Date()
     let pids = barPIDs.union(NSWorkspace.shared.runningApplications.filter { known.contains($0.bundleIdentifier ?? "") }.map(\.processIdentifier))
-    let r = read(refs(pids), blocked: SystemItems.blocked)
+    let apps = refs(pids), blocked = SystemItems.blocked
+    let r = await Task.detached { read(apps, blocked: blocked) }.value
     NSLog("dotm: targeted read %.0f ms", Date().timeIntervalSince(t0) * 1000)
     return (r.items, r.clock)
   }
@@ -48,6 +49,7 @@ enum MenuBarInventory {
   /// `items`: apps (first item per app) and MenuBarAgent's own items (`system.*`), in x order. `clock`: rightmost item of all.
   private nonisolated static func read(_ apps: [AppRef], blocked: Set<Int>?) -> (items: [BarItem], clock: BarItem?, pids: Set<pid_t>) {
     var all: [BarItem] = [], pids = Set<pid_t>()
+    let main = CGDisplayBounds(CGMainDisplayID())  // other displays' bars repeat the same items
     for app in apps {
       let el = AXUIElementCreateApplication(app.pid)
       AXUIElementSetMessagingTimeout(el, app.bundleID == agent ? 1.5 : 0.25)  // MenuBarAgent answers slowly
@@ -58,7 +60,12 @@ enum MenuBarInventory {
         var p = CGPoint.zero, s = CGSize.zero
         guard let pv = attr(k, kAXPositionAttribute), let sv = attr(k, kAXSizeAttribute),
           AXValueGetValue(pv as! AXValue, .cgPoint, &p), AXValueGetValue(sv as! AXValue, .cgSize, &s) else { continue }
-        all.append(BarItem(bundleID: app.bundleID, name: app.name, frame: CGRect(origin: p, size: s), element: k))
+        let frame = CGRect(origin: p, size: s)
+        guard main.contains(CGPoint(x: frame.midX, y: frame.midY)) else { continue }
+        // An Apple process can draw an item its app name doesn't describe (SystemUIServer: Siri, VPN...).
+        let title = app.bundleID.hasPrefix("com.apple.") ? [kAXTitleAttribute, kAXDescriptionAttribute].lazy
+          .compactMap { attr(k, $0) as? String }.first { !$0.isEmpty } : nil
+        all.append(BarItem(bundleID: app.bundleID, name: title ?? app.name, frame: frame, element: k))
       }
     }
     all.sort { $0.frame.minX < $1.frame.minX }

@@ -66,6 +66,8 @@ enum Logic {
     ]
     check(SystemItems.expected(prefs: prefs, blocked: nil) == ["system.wifi", nil, "system.battery", "system.controlcenter"], "system order")
     check(SystemItems.expected(prefs: prefs, blocked: [0]) == ["system.wifi", "system.controlcenter"], "system order while hiding")
+    let unmoved: [String: Any] = ["NSStatusItem VisibleCC Sound": 1, "NSStatusItem VisibleCC Bluetooth": 1]
+    check(SystemItems.expected(prefs: unmoved, blocked: nil) == ["system.bluetooth", "system.sound"], "system order without positions")
     print("selfcheck ok")
   }
 }

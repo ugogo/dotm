@@ -33,15 +33,17 @@ final class Controller {
   /// MenuBarAgent items (battery, Wi-Fi...) seen on the last rescan: the system counterpart of a running app.
   @ObservationIgnored private var systemShown = Set<String>()
   private let ownID = Bundle.main.bundleIdentifier ?? "dev.ugogo.dotm"
-  /// Apple processes whose app name doesn't say which menu bar item they draw.
-  private let appleNames = ["com.apple.systemuiserver": "Siri", "com.apple.campo": "Spotlight", "com.apple.TextInputMenuAgent": "Input Menu"]
+  /// Apple processes whose app name doesn't say which menu bar item they draw (and whose AX title doesn't either).
+  private let appleNames = ["com.apple.campo": "Spotlight", "com.apple.TextInputMenuAgent": "Input Menu"]
+  /// AX titles of Apple items from the last rescan (SystemUIServer draws Siri, VPN... and only its first counts).
+  @ObservationIgnored private var itemNames: [String: String] = [:]
 
   var visibleIDs: [String] { order.filter { !hidden.contains($0) } }
   var hiddenIDs: [String] { order.filter { hidden.contains($0) } }
   private func isFixed(_ id: String) -> Bool { id.hasPrefix("com.apple.") || SystemItems.isSystem(id) }
   func isRunning(_ id: String) -> Bool { systemShown.contains(id) || runningIDs().contains(id) }
   func name(_ id: String) -> String {
-    if let n = SystemItems.item(id)?.name ?? appleNames[id] { return n }
+    if let n = SystemItems.item(id)?.name ?? appleNames[id] ?? itemNames[id] { return n }
     guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
     return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
   }
@@ -112,12 +114,14 @@ final class Controller {
         if wasActive { try? await Task.sleep(for: .milliseconds(700)) }
         let snap = await MenuBarInventory.scan()
         clock = snap.clock
-        let seen = snap.items.map(\.bundleID)
+        await IconStore.shared.capture(snap.items)
+        let items = await addSystemItems(to: snap.items)
+        let seen = items.map(\.bundleID)
+        for i in items where i.bundleID.hasPrefix("com.apple.") { itemNames[i.bundleID] = i.name }
         let system = Set(seen.filter(SystemItems.isSystem))
         if !system.isEmpty { systemShown = system }  // empty = not identified this time; keep hiding what we knew
         let merged = Logic.pinFixed(order: Logic.merge(order: order, seen: seen), seen: seen, fixed: isFixed)
         if merged != order { order = merged; Settings.order = merged }
-        await IconStore.shared.capture(snap.items)
         iconRevision += 1
       } else {
         await applyHiding()  // show items just moved to Visible before ordering them
@@ -130,6 +134,20 @@ final class Controller {
       await applyHiding()
     } while syncAgain
     syncing = false
+  }
+
+  /// Items macOS shows without a Control Center pref (Now Playing, Focus) throw off the system items' count, so they
+  /// go unnamed. Any assertion hides exactly those: read the system items again under one that hides nothing else.
+  private func addSystemItems(to items: [BarItem]) async -> [BarItem] {
+    guard !items.contains(where: { SystemItems.isSystem($0.bundleID) }),
+      SystemItems.expected(prefs: SystemItems.prefs(), blocked: nil).contains(where: { $0 != nil }) else { return items }
+    await visibility.show(allowing: runningIDs().union(order).union([ownID]).filter { !SystemItems.isSystem($0) }.sorted())
+    try? await Task.sleep(for: .milliseconds(700))
+    let system = await MenuBarInventory.read().items.filter { SystemItems.isSystem($0.bundleID) }
+    await IconStore.shared.capture(system)
+    visibility.release()  // back to the bare bar the rest of the rescan expects
+    try? await Task.sleep(for: .milliseconds(500))
+    return (items + system).sorted { $0.frame.minX < $1.frame.minX }
   }
 
   private func runningChanged() {
@@ -164,11 +182,11 @@ final class Controller {
     liftBundle = SystemItems.isSystem(id) ? "com.apple.controlcenter" : id  // ControlCenter owns the system items' menus
     await applyHiding(extra: [id])
     try? await Task.sleep(for: .milliseconds(500))
-    var item = MenuBarInventory.read().items.first { $0.bundleID == id }
+    var item = await MenuBarInventory.read().items.first { $0.bundleID == id }
     if item == nil {  // allow-list change not reflected: unhide everything
       visibility.release()
       try? await Task.sleep(for: .milliseconds(600))
-      item = MenuBarInventory.read().items.first { $0.bundleID == id }
+      item = await MenuBarInventory.read().items.first { $0.bundleID == id }
     }
     if let item { await MenuBarInventory.press(item) }
     beginLift(fallback: 15, reapplyDelay: 0.6)
