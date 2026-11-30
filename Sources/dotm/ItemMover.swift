@@ -6,15 +6,15 @@ enum ItemMover {
   /// Performs the Cmd-drags that bring the on-screen order of `desired` items into line.
   /// Returns true if any drag was made. Positions are re-read before every drag.
   static func reorder(desired: [String]) async -> Bool {
-    func present() -> [BarItem] { MenuBarInventory.read().items.filter { desired.contains($0.bundleID) } }
-    let now = present().map(\.bundleID)
+    func present() async -> [BarItem] { await MenuBarInventory.read().items.filter { desired.contains($0.bundleID) } }
+    let now = await present().map(\.bundleID)
     let want = desired.filter(now.contains)
     let moves = Logic.plan(current: now, desired: want)
     guard !moves.isEmpty else { return false }
     for _ in 0..<20 where NSEvent.pressedMouseButtons != 0 { try? await Task.sleep(for: .milliseconds(100)) }
     guard NSEvent.pressedMouseButtons == 0 else { return false }
     for m in moves {
-      let items = present()
+      let items = await present()
       guard let src = items.first(where: { $0.bundleID == m.src }), let dst = items.first(where: { $0.bundleID == m.dst }) else { continue }
       await drag(src, leftOf: dst)
     }

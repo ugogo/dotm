@@ -16,7 +16,8 @@ final class IconStore {
     if let c = cache[id] { return c }
     if let img = NSImage(contentsOf: dir.appendingPathComponent("\(id).png")) { cache[id] = img; return img }
     // Cached too: a fresh NSImage on every redraw makes SwiftUI re-decode it and flicker.
-    let img = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { NSWorkspace.shared.icon(forFile: $0.path) }
+    let img = SystemItems.item(id).flatMap { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: $0.name) }
+      ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { NSWorkspace.shared.icon(forFile: $0.path) }
       ?? NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
     cache[id] = img
     return img
