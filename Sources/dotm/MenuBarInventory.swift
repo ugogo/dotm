@@ -75,6 +75,18 @@ enum MenuBarInventory {
     return ((owned + system).sorted { $0.frame.minX < $1.frame.minX }, all.last, pids)
   }
 
+  /// Each item's current frame (nil if unreadable), read off the main thread: MenuBarAgent can take seconds.
+  static func frames(_ items: [BarItem]) async -> [CGRect?] {
+    await Task.detached {
+      items.map { item -> CGRect? in
+        var p = CGPoint.zero, s = CGSize.zero
+        guard let pv = attr(item.element, kAXPositionAttribute), let sv = attr(item.element, kAXSizeAttribute),
+          AXValueGetValue(pv as! AXValue, .cgPoint, &p), AXValueGetValue(sv as! AXValue, .cgSize, &s) else { return nil }
+        return CGRect(origin: p, size: s)
+      }
+    }.value
+  }
+
   static func press(_ item: BarItem) async {
     // MenuBarAgent's own items (battery, Wi-Fi...) have no AXPress; a plain click opens them.
     if AXUIElementPerformAction(item.element, kAXPressAction as CFString) != .success {

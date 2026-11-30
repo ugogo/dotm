@@ -14,7 +14,10 @@ final class IconStore {
 
   func image(_ id: String) -> NSImage {
     if let c = cache[id] { return c }
-    if let img = NSImage(contentsOf: dir.appendingPathComponent("\(id).png")) { cache[id] = img; return img }
+    if let img = NSImage(contentsOf: dir.appendingPathComponent("\(id).png")),
+      let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil), !Self.isBlank(cg) {  // blank ones predate the check
+      cache[id] = img; return img
+    }
     // Cached too: a fresh NSImage on every redraw makes SwiftUI re-decode it and flicker.
     let img = SystemItems.item(id).flatMap { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: $0.name) }
       ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { NSWorkspace.shared.icon(forFile: $0.path) }
@@ -37,13 +40,32 @@ final class IconStore {
     cfg.ignoreShadowsSingleWindow = true
     guard let shot = try? await SCScreenshotManager.captureImage(
       contentFilter: SCContentFilter(desktopIndependentWindow: bar), configuration: cfg) else { return }
-    for item in items {
+    // The frames come from a scan that ends seconds before the shot; an item that moved in between would crop its
+    // neighbour, so only crop items still where the scan saw them. Skipped ones keep their previous capture.
+    let now = await MenuBarInventory.frames(items)
+    var saved = 0
+    for (item, frame) in zip(items, now) {
       let r = CGRect(x: item.frame.minX * scale, y: item.frame.minY * scale, width: item.frame.width * scale, height: item.frame.height * scale)
-      guard item.frame.width > 4, let crop = shot.cropping(to: r.intersection(CGRect(x: 0, y: 0, width: shot.width, height: shot.height))) else { continue }
+      guard item.frame.width > 4, frame == item.frame,
+        let crop = shot.cropping(to: r.intersection(CGRect(x: 0, y: 0, width: shot.width, height: shot.height))),
+        !Self.isBlank(crop) else { continue }  // not painted yet: an empty slot would show as a gap
       let rep = NSBitmapImageRep(cgImage: crop)
       guard let png = rep.representation(using: .png, properties: [:]) else { continue }
       try? png.write(to: dir.appendingPathComponent("\(item.bundleID).png"))
       cache[item.bundleID] = NSImage(data: png)
+      saved += 1
     }
+    NSLog("dotm: captured %d of %d icons (others moved or blank)", saved, items.count)
+  }
+
+  /// True if every pixel is fully transparent.
+  nonisolated static func isBlank(_ img: CGImage) -> Bool {
+    let w = img.width, h = img.height
+    guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+    guard let data = ctx.data else { return false }
+    let bytes = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: w * h)
+    return !bytes.contains { $0 > 8 }  // ignore near-zero anti-aliasing noise
   }
 }
