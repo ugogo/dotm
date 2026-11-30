@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 struct Move: Equatable { let src: String; let dst: String }  // put `src` immediately left of `dst`
 
@@ -68,6 +69,13 @@ enum Logic {
     check(SystemItems.expected(prefs: prefs, blocked: [0]) == ["system.wifi", "system.controlcenter"], "system order while hiding")
     let unmoved: [String: Any] = ["NSStatusItem VisibleCC Sound": 1, "NSStatusItem VisibleCC Bluetooth": 1]
     check(SystemItems.expected(prefs: unmoved, blocked: nil) == ["system.bluetooth", "system.sound"], "system order without positions")
+    func image(_ alpha: CGFloat) -> CGImage {
+      let ctx = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      ctx.setFillColor(CGColor(gray: 1, alpha: alpha)); ctx.fill(CGRect(x: 1, y: 1, width: 1, height: 1))
+      return ctx.makeImage()!
+    }
+    check(IconStore.isBlank(image(0)) && !IconStore.isBlank(image(1)), "isBlank")
     print("selfcheck ok")
   }
 }
